@@ -2,6 +2,7 @@
   "Title": "Amartha",
   "Type": "game",
   "Org": "local",
+  "OrgTitle": null,
   "Ident": "constructs2",
   "Schema": 1,
   "IncludeSourceFiles": false,
@@ -11,6 +12,9 @@
   "EditorReferences": null,
   "Mounts": null,
   "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
   "Metadata": {
     "MaxPlayers": 1,
     "MinPlayers": 1,
