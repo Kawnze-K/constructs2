@@ -26,6 +26,6 @@
     "PerMapRanking": false,
     "LeaderboardType": "None",
     "CsProjName": "",
-    "StartupScene": "scenes/basic_example.scene"
+    "StartupScene": "scenes/gym.scene"
   }
 }

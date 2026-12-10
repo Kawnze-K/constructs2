@@ -1,0 +1,26 @@
+{
+  "guid": "7e80bf02-8cd1-43bc-b789-4c89d25c5fea",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Gym",
+      "Type": "map",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "gym",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": [],
+      "EditorReferences": [],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {}
+    },
+    "HammerAutoPackageReferences": []
+  }
+}
