@@ -55,18 +55,23 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 	[Property, Group( "Fatigue" )] public float Breathing { get; set; } = 0.7f;
 	/// <summary>Field of view pulse per heartbeat when exhausted (degrees).</summary>
 	[Property, Group( "Fatigue" )] public float Heartbeat { get; set; } = 1.2f;
-	/// <summary>Vignette when rested (0..1).</summary>
-	[Property, Group( "Fatigue" )] public float BaseVignette { get; set; } = 0.12f;
-	/// <summary>Extra vignette when exhausted (0..1). Kept subtle: high values black out the screen edges.</summary>
-	[Property, Group( "Fatigue" )] public float Tunnel { get; set; } = 0.22f;
+	/// <summary>Background blur when exhausted (depth of field blur size, 0 = off).</summary>
+	[Property, Group( "Fatigue" )] public float FatigueBlur { get; set; } = 14f;
+	/// <summary>Distance that stays sharp when exhausted (units).</summary>
+	[Property, Group( "Fatigue" )] public float FatigueFocusDistance { get; set; } = 250f;
+	/// <summary>Distance beyond the focus over which the blur fades in (units).</summary>
+	[Property, Group( "Fatigue" )] public float FatigueFocusRange { get; set; } = 1200f;
+
+	/// <summary>Radius kept between the camera and walls after all view effects (units).</summary>
+	[Property, Group( "Body" )] public float CameraRadius { get; set; } = 8f;
 
 	/// <summary>
 	/// How far the eyes move forward when looking straight down (units), so the
 	/// player sees their legs and feet instead of the top of their own belly.
 	/// </summary>
-	[Property, Group( "Body" )] public float LookDownForward { get; set; } = 10f;
+	[Property, Group( "Body" )] public float LookDownForward { get; set; } = 16f;
 	/// <summary>How far the eyes drop when looking straight down (units).</summary>
-	[Property, Group( "Body" )] public float LookDownDrop { get; set; } = 3f;
+	[Property, Group( "Body" )] public float LookDownDrop { get; set; } = 5f;
 
 	/// <summary>0..1, shakes the camera; decays over time. Shake strength is trauma squared.</summary>
 	public float Trauma { get; private set; }
@@ -75,10 +80,10 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 
 	PlayerStamina _stamina;
 	PlayerLean _lean;
-	Vignette _vignette;
+	DepthOfField _dof;
 
-	float _bobPhase, _bobAmount, _bobRun;
-	float _tilt, _inertiaPitch, _lastForwardSpeed, _lastYaw;
+	float _bobPhase, _bobAmount, _bobRun, _smoothSpeed;
+	float _tilt, _inertiaPitch, _lastForwardSpeed, _lastYaw, _turnRate;
 	float _dip, _dipVelocity;
 	float _fatigue;
 
@@ -97,8 +102,12 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 
 		var dt = Time.Delta;
 		var c = Controller;
-		var velocity = c.Velocity.WithZ( 0 );
-		var speed = velocity.Length;
+		// The physics velocity jitters a little from frame to frame; deriving camera motion from it
+		// makes the view tremble. The wish velocity is already smoothed by the controller, and the
+		// measured speed is low-passed before use.
+		var velocity = c.WishVelocity.WithZ( 0 );
+		_smoothSpeed = _smoothSpeed.LerpTo( c.Velocity.WithZ( 0 ).Length, dt * 10f );
+		var speed = _smoothSpeed;
 		var forward = c.EyeAngles.WithPitch( 0 ).ToRotation();
 
 		// Bob: phase follows distance walked, amplitude follows speed.
@@ -113,7 +122,8 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 		// Tilt: sideways speed plus turn rate while moving forward.
 		var lateral = velocity.Dot( forward.Right ) / MathF.Max( c.WalkSpeed, 1f );
 		var yaw = c.EyeAngles.yaw;
-		var turnRate = MathX.DeltaDegrees( _lastYaw, yaw ) / MathF.Max( dt, 0.0001f );
+		_turnRate = _turnRate.LerpTo( MathX.DeltaDegrees( _lastYaw, yaw ) / MathF.Max( dt, 0.0001f ), dt * 6f );
+		var turnRate = _turnRate;
 		_lastYaw = yaw;
 		var forwardSpeed = velocity.Dot( forward.Forward );
 		var tiltTarget = 0f;
@@ -141,18 +151,26 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 		// Fatigue effects ramp in during the last half of the stamina bar.
 		var stamina = _stamina.IsValid() ? _stamina.Value : 1f;
 		_fatigue = _fatigue.LerpTo( (1f - stamina * 2f).Clamp( 0f, 1f ), dt * 2f );
-		UpdateVignette();
+		UpdateFatigueBlur();
 	}
 
-	void UpdateVignette()
+	/// <summary>Exhaustion blurs the far background with the camera's depth of field.</summary>
+	void UpdateFatigueBlur()
 	{
 		var cam = Scene.Camera;
 		if ( !cam.IsValid() ) return;
-		if ( !_vignette.IsValid() )
-			_vignette = cam.GetComponent<Vignette>() ?? cam.AddComponent<Vignette>();
-		_vignette.Intensity = (BaseVignette + Tunnel * _fatigue).Clamp( 0f, 0.6f );
-		_vignette.Smoothness = 1f;
-		_vignette.Roundness = 0.6f;
+		if ( !_dof.IsValid() )
+			_dof = cam.GetComponent<DepthOfField>() ?? cam.AddComponent<DepthOfField>();
+
+		var active = FatigueBlur > 0f && _fatigue > 0.01f;
+		_dof.Enabled = active;
+		if ( !active ) return;
+
+		_dof.BackBlur = true;
+		_dof.FrontBlur = false;
+		_dof.FocalDistance = FatigueFocusDistance;
+		_dof.FocusRange = FatigueFocusRange;
+		_dof.BlurSize = FatigueBlur * _fatigue;
 	}
 
 	public void ModifyCamera( CameraComponent camera, ref CameraView view )
@@ -164,7 +182,8 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 
 		// Looking down: lean the head forward over the feet, like a real neck does.
 		var down = (Controller.EyeAngles.pitch / 90f).Clamp( 0f, 1f );
-		down *= down;
+		// Cubic: almost nothing at a normal downward glance, full effect looking at the feet.
+		down = down * down * down;
 		var flatForward = Controller.EyeAngles.WithPitch( 0 ).ToRotation().Forward;
 		view.Position += flatForward * (LookDownForward * down) + Vector3.Down * (LookDownDrop * down);
 
@@ -172,7 +191,9 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 		var up = WalkBobUp.LerpTo( RunBobUp, _bobRun ) * _bobAmount * BobScale;
 		var side = WalkBobSide.LerpTo( RunBobSide, _bobRun ) * _bobAmount * BobScale;
 		var roll = BobRoll * (0.5f + 0.5f * _bobRun) * _bobAmount * BobScale;
-		view.Position += rot.Up * (MathF.Abs( MathF.Sin( _bobPhase ) ) * up - up * 0.5f) + rot.Right * (MathF.Sin( _bobPhase * 0.5f ) * side);
+		// sin² keeps the low point of each step rounded (abs(sin) has a sharp kink there).
+		var stepHeight = MathF.Sin( _bobPhase );
+		view.Position += rot.Up * (stepHeight * stepHeight * up - up * 0.5f) + rot.Right * (MathF.Sin( _bobPhase * 0.5f ) * side);
 		view.Position += Vector3.Up * _dip;
 
 		// Shake (trauma squared, Perlin noise per axis)
@@ -195,6 +216,14 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 		view.FieldOfView += pulse * Heartbeat * _fatigue;
 
 		_lean?.ApplyToView( ref view );
+
+		// Every offset above (lean, look-down, bob, shake) is traced from the real eyes,
+		// so the camera can never end up inside a wall.
+		var eyes = Controller.EyePosition;
+		var tr = Scene.Trace.Sphere( CameraRadius, eyes, view.Position )
+			.IgnoreGameObjectHierarchy( GameObject.Root )
+			.Run();
+		view.Position = tr.StartedSolid ? eyes : tr.EndPosition;
 	}
 
 	void PlayerController.IEvents.OnJumped()
