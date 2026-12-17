@@ -6,6 +6,17 @@ Le reste de l'histoire (ton, lieu précis, rôle du joueur) est encore à écrir
 
 L'ancien projet Source 1 (`B:\repos\ProjetVenus`, nom « Venus », abandonné) sert d'**archive**. On y reprend les idées, les réglages trouvés en jeu et les ressources avec licences, pas le code C++.
 
+## Vision
+
+- **Un jeu autonome à part entière**, exporté depuis le moteur s&box (Source 2) : pas un jeu de la plateforme s&box. Il démarre sur son propre menu, sans rien d's&box autour.
+- **Sortie sur Steam** visée, peut-être payante un jour.
+- Il faut donc **tous les systèmes d'un jeu solo** : menu principal, pause, options, sauvegarde, chargement, sous-titres, crédits.
+
+**À prévoir avant une sortie :**
+- la licence d'export de Facepunch ;
+- une page Steamworks avec un vrai App ID (l'App ID de test 480 sert en attendant) ;
+- remplacer les modèles et vêtements par défaut d's&box, obligatoire pour un jeu autonome.
+
 ## Principes
 
 - **On avance petit à petit :** un système à la fois, testé en jeu avant de passer au suivant.
