@@ -1,0 +1,31 @@
+@using Sandbox;
+@using Sandbox.UI;
+@using Constructs2.Player;
+@inherits PanelComponent
+@namespace Constructs2.UI
+
+@*
+	Temporary health bar, top left. Reads the first PlayerHealth in the scene.
+*@
+
+@if ( Player is null )
+	return;
+
+<root>
+	<div class="health @( Player.SinceDamaged < 0.3f ? "hit" : "" ) @( Player.IsDead ? "dead" : "" )">
+		<div class="label">HP</div>
+		<div class="bar">
+			<div class="fill" style="width: @(Fraction * 100f)%"></div>
+		</div>
+		<div class="value">@MathF.Ceiling( Player.Health )</div>
+	</div>
+</root>
+
+@code
+{
+	PlayerHealth Player => Scene.GetAllComponents<PlayerHealth>().FirstOrDefault();
+
+	float Fraction => Player is null ? 0f : (Player.Health / MathF.Max( Player.MaxHealth, 1f )).Clamp( 0f, 1f );
+
+	protected override int BuildHash() => System.HashCode.Combine( Player?.Health, Player?.SinceDamaged < 0.3f, Player?.IsDead );
+}
