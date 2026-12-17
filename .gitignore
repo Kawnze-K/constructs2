@@ -24,3 +24,6 @@ Exports/
 
 # Notes locales pour les agents IA (jamais dans git)
 README_IA.md
+
+# Enregistrements de parties (Tools/record_session.py)
+Tools/_sessions/

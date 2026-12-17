@@ -55,8 +55,18 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 	[Property, Group( "Fatigue" )] public float Breathing { get; set; } = 0.7f;
 	/// <summary>Field of view pulse per heartbeat when exhausted (degrees).</summary>
 	[Property, Group( "Fatigue" )] public float Heartbeat { get; set; } = 1.2f;
-	/// <summary>Extra vignette when exhausted (0..1).</summary>
-	[Property, Group( "Fatigue" )] public float Tunnel { get; set; } = 0.5f;
+	/// <summary>Vignette when rested (0..1).</summary>
+	[Property, Group( "Fatigue" )] public float BaseVignette { get; set; } = 0.12f;
+	/// <summary>Extra vignette when exhausted (0..1). Kept subtle: high values black out the screen edges.</summary>
+	[Property, Group( "Fatigue" )] public float Tunnel { get; set; } = 0.22f;
+
+	/// <summary>
+	/// How far the eyes move forward when looking straight down (units), so the
+	/// player sees their legs and feet instead of the top of their own belly.
+	/// </summary>
+	[Property, Group( "Body" )] public float LookDownForward { get; set; } = 10f;
+	/// <summary>How far the eyes drop when looking straight down (units).</summary>
+	[Property, Group( "Body" )] public float LookDownDrop { get; set; } = 3f;
 
 	/// <summary>0..1, shakes the camera; decays over time. Shake strength is trauma squared.</summary>
 	public float Trauma { get; private set; }
@@ -140,8 +150,9 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 		if ( !cam.IsValid() ) return;
 		if ( !_vignette.IsValid() )
 			_vignette = cam.GetComponent<Vignette>() ?? cam.AddComponent<Vignette>();
-		_vignette.Intensity = 0.25f + Tunnel * _fatigue;
+		_vignette.Intensity = (BaseVignette + Tunnel * _fatigue).Clamp( 0f, 0.6f );
 		_vignette.Smoothness = 1f;
+		_vignette.Roundness = 0.6f;
 	}
 
 	public void ModifyCamera( CameraComponent camera, ref CameraView view )
@@ -150,6 +161,12 @@ public sealed class PlayerView : Component, ICameraModifier, PlayerController.IE
 
 		var t = Time.Now;
 		var rot = view.Rotation;
+
+		// Looking down: lean the head forward over the feet, like a real neck does.
+		var down = (Controller.EyeAngles.pitch / 90f).Clamp( 0f, 1f );
+		down *= down;
+		var flatForward = Controller.EyeAngles.WithPitch( 0 ).ToRotation().Forward;
+		view.Position += flatForward * (LookDownForward * down) + Vector3.Down * (LookDownDrop * down);
 
 		// Bob
 		var up = WalkBobUp.LerpTo( RunBobUp, _bobRun ) * _bobAmount * BobScale;

@@ -25,7 +25,7 @@ public sealed class PlayerLean : Component
 	[Property] public float ReturnTime { get; set; } = 0.45f;
 
 	/// <summary>Radius kept between the camera and walls while leaning (units).</summary>
-	[Property] public float HeadRadius { get; set; } = 6f;
+	[Property] public float HeadRadius { get; set; } = 12f;
 
 	/// <summary>Eased lean, -1 (left) to 1 (right).</summary>
 	public float Amount { get; private set; }
